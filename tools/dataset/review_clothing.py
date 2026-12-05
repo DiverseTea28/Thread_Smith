@@ -28,6 +28,11 @@ What it does
      copy of another model, AI sure it isn't clothing, or very like the ones you rejected.
    - Auto-kept: AI sure it is clothing of the right type, no problems found, and (once it
      has learned) a high keep chance.
+   - Auto: to Edit: the AI is sure a mannequin, body or character comes with the garment.
+   - Also auto-rejected: photoscans (AI sure, or the name/tags say "scan" and the AI agrees).
+   Extra views on the page: "AI: maybe on a mannequin/character", "AI: maybe a photoscan",
+   and a "What it is" filter (hoodie, sneaker, cap...). Changing the AI's words only re-scores
+   the saved numbers, so it doesn't have to look at the pictures again.
    - Needs you: everything else. This is the pile you review.
    Auto choices are marked "auto" and are never forced: change any of them on the page.
    They are worked out again every time (your own choices are never touched).
@@ -124,6 +129,88 @@ OTHER_LABELS = ["a clothes hanger", "a golf tee", "a coat rack", "a coat of arms
                 "food", "a planet", "a vase", "a pillow", "a curtain", "a flag", "a blanket"]
 PROMPT_TEMPLATES = ["a 3D model of {}.", "a 3D render of {}, on a grey background.", "a render of {}."]
 
+# Sub-types inside each garment type: folder name -> words the AI matches against the pictures.
+# Kept models go into <Type>\<Sub-type>\ when you press Apply ("Other" when the AI isn't sure).
+SUBTYPES = {
+    "Shirts": {"T-shirts": ["a t-shirt", "a short sleeve t-shirt"], "Long sleeve": ["a long sleeve shirt"],
+               "Button-up shirts": ["a button-up shirt", "a dress shirt with a collar"], "Polos": ["a polo shirt"],
+               "Hoodies": ["a hoodie", "a hooded sweatshirt"], "Sweatshirts": ["a crewneck sweatshirt"],
+               "Sweaters": ["a knitted sweater", "a cardigan", "a turtleneck sweater"],
+               "Tank tops": ["a tank top", "a sleeveless top"], "Crop tops": ["a crop top"],
+               "Blouses": ["a blouse"], "Jerseys": ["a sports jersey", "a football jersey"]},
+    "Jackets": {"Coats": ["a long coat", "a trench coat", "an overcoat"], "Puffer jackets": ["a puffer jacket", "a down jacket"],
+                "Leather jackets": ["a leather jacket", "a biker jacket"], "Denim jackets": ["a denim jacket"],
+                "Blazers": ["a blazer", "a suit jacket"], "Bomber jackets": ["a bomber jacket", "a varsity jacket"],
+                "Zip-up and rain jackets": ["a zip-up jacket", "a windbreaker", "a rain jacket"],
+                "Military and armor": ["a military uniform jacket", "a piece of body armor"]},
+    "Vests": {"Tactical vests": ["a tactical vest", "a plate carrier"], "Puffer vests": ["a puffer vest"],
+              "Suit vests": ["a waistcoat", "a suit vest"], "Sweater vests": ["a knitted sweater vest"],
+              "Safety vests": ["a high visibility safety vest"], "Armor": ["a medieval armor chestplate"]},
+    "Pants": {"Jeans": ["a pair of blue jeans", "denim jeans"], "Trousers": ["dress trousers", "chino pants"],
+              "Cargo pants": ["cargo pants with pockets"], "Sweatpants": ["sweatpants", "jogger pants"],
+              "Shorts": ["a pair of shorts"], "Leggings": ["leggings", "tight yoga pants"]},
+    "Skirts": {"Mini skirts": ["a short mini skirt"], "Long skirts": ["a long maxi skirt"],
+               "Pleated skirts": ["a pleated skirt"], "Pencil skirts": ["a tight pencil skirt"]},
+    "Dresses": {"Short dresses": ["a short dress", "a mini dress"], "Long and evening dresses": ["a long evening gown", "a ball gown"],
+                "Wedding dresses": ["a white wedding dress"], "Casual dresses": ["a casual summer dress"],
+                "Historical dresses": ["a historical victorian dress", "a medieval dress"]},
+    "Full Body": {"Jumpsuits": ["a jumpsuit"], "Overalls": ["overalls", "dungarees"],
+                  "Work and space suits": ["a space suit", "a hazmat suit", "a diving suit", "a coverall work suit"],
+                  "Bodysuits": ["a tight bodysuit", "a superhero suit"], "Robes": ["a robe", "a kimono"],
+                  "Pajamas and onesies": ["pajamas", "a onesie"]},
+    "Gloves": {"Gloves": ["a glove", "a pair of gloves"], "Fingerless gloves": ["a fingerless glove"],
+               "Mittens": ["a mitten"], "Armored gauntlets": ["an armored gauntlet"],
+               "Sport gloves": ["a boxing glove", "a baseball glove"]},
+    "Shoes": {"Sneakers": ["a sneaker", "a running shoe"], "Boots": ["a boot", "an ankle boot", "a combat boot"],
+              "Heels": ["a high heel shoe"], "Dress shoes": ["a leather dress shoe", "a loafer"],
+              "Sandals": ["a sandal", "a flip flop", "a slide sandal"], "Slippers": ["a slipper"]},
+    "Head": {"Caps": ["a baseball cap"], "Beanies": ["a beanie", "a knitted winter hat"],
+             "Helmets": ["a helmet", "a motorcycle helmet", "a knight helmet"],
+             "Hats": ["a fedora", "a cowboy hat", "a sun hat", "a top hat", "a bucket hat"],
+             "Masks": ["a face mask", "a gas mask"], "Crowns and headbands": ["a crown", "a tiara", "a headband"],
+             "Hoods": ["a hood", "a balaclava"]},
+    "Belts": {"Belts": ["a leather belt with a buckle"], "Utility belts": ["a utility belt with pouches", "a tool belt"]},
+    "Backpacks": {"Backpacks": ["a backpack"], "Handbags": ["a handbag", "a purse"],
+                  "Duffel bags": ["a duffel bag"], "Pouches and fanny packs": ["a fanny pack", "a small pouch"]},
+    "Accessory": {"Glasses": ["a pair of glasses", "a pair of sunglasses"], "Watches": ["a wristwatch"],
+                  "Jewelry": ["a necklace", "an earring", "a ring", "a bracelet"], "Scarves": ["a scarf"],
+                  "Ties": ["a necktie", "a bow tie"], "Headphones": ["a pair of headphones"]},
+}
+SUB_MIN = 0.45  # below this the AI's sub-type guess counts as "Other"
+# Names left inside the file by AI 3D generators (your rule: don't train on AI-made models).
+AI_TOOL_WORDS = re.compile(r"tripo|meshy|hunyuan|hyper3d|rodin[_ -]?gen|kaedim|csm[_ .-]?ai|trellis|instantmesh"
+                           r"|stable[ _-]?fast[ _-]?3d|\bsf3d\b|triposr|wonder3d|luma[_ -]?genie", re.I)
+LOOK_ALIKE = 0.97  # AI picture fingerprints this similar (same type) = look-alike group (tested on Tyler's data)
+TARGET_PER_TYPE = 300  # rough goal per garment type for the balance report
+UPRIGHT_TYPES = {"Shirts", "Jackets", "Vests", "Dresses", "Pants", "Skirts", "Full Body"}
+
+
+def sub_names(typ: str) -> list[str]:
+    return list(SUBTYPES.get(typ, {})) + ["Other"]
+
+
+# Yes/no questions the AI also answers (yes-words, no-words). Tested on Tyler's own choices (Nov 23):
+# "body" finds garments on a mannequin / with a character; "scan" finds photoscans.
+QUESTIONS = {
+    "scan": (["a photogrammetry 3D scan of a real object", "a 3D scan with a photo texture and messy edges",
+              "a scanned museum artifact", "a lumpy 3D scan of an old object"],
+             ["a clean 3D model made in 3D software", "a 3D game asset", "a 3D model of clothing for a video game",
+              "a smooth digital 3D model"]),
+    "baked": (["a 3D model with shadows and lighting painted into its texture",
+               "a dark texture with baked shadows and highlights", "a 3D scan with baked lighting"],
+              ["a 3D model with flat even colors and no painted shadows", "a clean texture with no shadows",
+               "a simple solid color 3D model"]),
+    "body2": (["a mannequin wearing clothes", "a 3D character wearing clothes", "a person wearing clothes",
+               "a dress form with clothes on it", "a mannequin head wearing a hat", "a doll", "a naked human body"],
+              ["a piece of clothing on its own", "a garment by itself with nobody inside it",
+               "a ghost mannequin product photo", "a hat by itself", "a pair of shoes by themselves"]),
+}
+QUESTION_TEMPLATES = ["a 3D render of {}.", "{}"]
+
+# Name or Sketchfab tags that point to a photoscan (museum pieces often have numbers like 1929.566.1).
+SCAN_WORDS = re.compile(r"\b(?:3d ?)?scan(?:s|ned|ning)?\b|photogramm|polycam|reality ?capture|metashape|\bkiri\b"
+                        r"|luma ?ai|\bartec\b|museum|\b\d{4}\.\d+", re.I)
+
 
 def all_labels() -> tuple[list[str], list[str], list[str]]:
     """(label, kind, type) lists. kind is cloth / body / other."""
@@ -140,7 +227,8 @@ def all_labels() -> tuple[list[str], list[str], list[str]]:
 
 def labels_key() -> str:
     labels, kinds, _ = all_labels()
-    return hashlib.sha1(json.dumps([labels, kinds, PROMPT_TEMPLATES]).encode()).hexdigest()[:10]
+    return hashlib.sha1(json.dumps([labels, kinds, PROMPT_TEMPLATES, QUESTIONS, QUESTION_TEMPLATES, SUBTYPES]).encode()
+                        ).hexdigest()[:10]
 
 
 # "low poly", "lowpoly", "low-poly", "low_poly", and the common typo "low ploy".
@@ -465,9 +553,32 @@ class Dataset:
                 self.checks[c["uid"]] = c
         self.ai: dict[str, dict] = {}
         key = labels_key()
+        self.ai_stale: dict[str, dict] = {}  # checked with older AI questions: re-scored from the saved numbers
         for a in self._jsonl("ai.jsonl"):
-            if a.get("v") == AI_VERSION and a.get("model") == ai_model and a.get("labels") == key:
-                self.ai[a["uid"]] = a
+            if a.get("v") == AI_VERSION and a.get("model") == ai_model:
+                if a.get("labels") == key:
+                    self.ai[a["uid"]] = a
+                    self.ai_stale.pop(a["uid"], None)
+                elif "emb" in a and a["uid"] not in self.ai:
+                    self.ai_stale[a["uid"]] = a
+        self._scanw: dict[str, bool] = {}
+        self.blank: dict[str, list] = {}  # uid -> [thumb mtime, blank?]
+        p = self.state / "blank_pics.json"
+        if p.is_file():
+            try:
+                self.blank = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                self.blank = {}
+        self._lic = (0.0, {})
+        self._cidx = (0.0, {})
+        self._groups = (-1, {})
+        self.aimade: dict[str, list] = {}  # uid -> [file bytes, word found or ""]
+        p = self.state / "ai_made.json"
+        if p.is_file():
+            try:
+                self.aimade = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                self.aimade = {}
         self.thumb_failed: dict[str, dict] = {f["uid"]: f for f in self._jsonl("thumb_failed.jsonl")}
         self.decisions: dict[str, dict] = {}
         rp = root / "review.csv"
@@ -500,16 +611,60 @@ class Dataset:
     def path_of(self, r: dict) -> Path:
         return self.root / r["file"].replace("\\", "/")
 
+    # ---- fast file lookups: list the folders once every 20 s instead of asking about each file ----
+    def _fs(self) -> None:
+        if time.time() - getattr(self, "_fs_t", 0) < 20:
+            return
+        thumbs, files = {}, {}
+        try:
+            with os.scandir(self.thumbs) as it:
+                for e in it:
+                    if e.name.endswith(".jpg"):
+                        thumbs[e.name] = e.stat().st_mtime
+        except OSError:
+            pass
+        stack = [self.root]
+        while stack:
+            d = stack.pop()
+            try:
+                with os.scandir(d) as it:
+                    for e in it:
+                        if e.is_dir(follow_symlinks=False):
+                            if e.name not in ("_state", "_clean"):
+                                stack.append(Path(e.path))
+                        elif e.name.lower().endswith(".glb"):
+                            st = e.stat()
+                            rel = os.path.relpath(e.path, self.root).replace("\\", "/").lower()
+                            files[rel] = (st.st_size, st.st_mtime)
+            except OSError:
+                pass
+        self._thumbs_m, self._files = thumbs, files
+        self._fs_t = time.time()
+
+    def fs_dirty(self) -> None:
+        self._fs_t = 0
+
+    def file_info(self, r: dict) -> tuple | None:
+        self._fs()
+        return self._files.get(r["file"].replace("\\", "/").lower())
+
+    def exists(self, r: dict) -> bool:
+        return self.file_info(r) is not None
+
     def thumb_path(self, uid: str) -> Path:
         return self.thumbs / f"{safe_name(uid)}.jpg"
 
+    def thumb_mtime(self, uid: str) -> float:
+        self._fs()
+        return self._thumbs_m.get(f"{safe_name(uid)}.jpg", 0.0)
+
     def has_thumb(self, uid: str) -> bool:
         """A picture exists and is newer than the model file."""
-        t = self.thumb_path(uid)
-        if not t.is_file():
+        tm = self.thumb_mtime(uid)
+        if not tm:
             return False
-        m = self.path_of(self.records[uid])
-        return not m.is_file() or t.stat().st_mtime >= m.stat().st_mtime - 1
+        fi = self.file_info(self.records[uid])
+        return not fi or tm >= fi[1] - 1
 
     # ---- auto-checks ----
     def run_checks(self, workers: int) -> None:
@@ -548,15 +703,223 @@ class Dataset:
                     print(f"  {n}/{len(todo)} checked ({el / 60:.0f} min so far, about {left / 60:.0f} min left)")
 
     # ---- pictures ----
+    # ---- blank pictures (model too small, see-through, or broken: the picture came out empty) ----
+    def is_blank(self, uid: str) -> bool:
+        b = self.blank.get(uid)
+        if not b or not self.has_thumb(uid):
+            return False
+        return b[1] and abs(b[0] - self.thumb_mtime(uid)) < 1
+
+    def scan_blank(self, quiet: bool = False) -> int:
+        """Look at every picture not looked at yet; returns how many new blank ones were found."""
+        try:
+            from PIL import Image
+        except ImportError:
+            return 0
+        new, looked = 0, 0
+        for uid in self.records:
+            if not self.has_thumb(uid):
+                continue
+            t = self.thumb_path(uid)
+            m = self.thumb_mtime(uid)
+            b = self.blank.get(uid)
+            if b and abs(b[0] - m) < 1:
+                continue
+            try:
+                im = np.asarray(Image.open(t).convert("L").resize((64, 64)), np.float32)
+                blank = bool(im.std() < 2.0)
+            except Exception:  # noqa: BLE001
+                blank = False
+            self.blank[uid] = [m, blank]
+            looked += 1
+            if blank:
+                new += 1
+                self.ai.pop(uid, None)
+                self.ai_stale.pop(uid, None)
+        for u in [u for u in list(self.ai) + list(self.ai_stale) if self.is_blank(u)]:
+            self.ai.pop(u, None)
+            self.ai_stale.pop(u, None)
+        if looked:
+            tmp = self.state / "blank_pics.json.tmp"
+            tmp.write_text(json.dumps(self.blank), encoding="utf-8")
+            os.replace(tmp, self.state / "blank_pics.json")
+            if not quiet:
+                print(f"Pictures: looked at {looked}, {new} came out blank (Clean models makes new ones in Blender).")
+        return new
+
+    # ---- made with an AI 3D generator? (names inside the file: materials, nodes, generator) ----
+    def scan_ai_made(self) -> int:
+        looked, found = 0, 0
+        for uid, r in self.records.items():
+            p = self.path_of(r)
+            if not p.is_file():
+                continue
+            size = p.stat().st_size
+            prev = self.aimade.get(uid)
+            if prev and prev[0] == size:
+                continue
+            word = ""
+            try:
+                with open(p, "rb") as f:
+                    head = f.read(20)
+                    if head[:4] == b"glTF":
+                        clen = struct.unpack_from("<I", head, 12)[0]
+                        text = f.read(min(clen, 50_000_000)).decode("utf-8", "replace")
+                        m = AI_TOOL_WORDS.search(text)
+                        word = m.group(0) if m else ""
+            except Exception:  # noqa: BLE001
+                pass
+            self.aimade[uid] = [size, word]
+            looked += 1
+            found += bool(word)
+        if looked:
+            tmp = self.state / "ai_made.json.tmp"
+            tmp.write_text(json.dumps(self.aimade), encoding="utf-8")
+            os.replace(tmp, self.state / "ai_made.json")
+            print(f"AI-made check: looked inside {looked} files, {found} were made with an AI 3D generator.")
+        return found
+
+    def ai_made(self, uid: str) -> str:
+        v = self.aimade.get(uid)
+        return v[1] if v else ""
+
+    # ---- licence re-check results (recheck_licences.py) ----
+    def licence(self) -> dict[str, dict]:
+        p = self.state / "licence_check.jsonl"
+        m = p.stat().st_mtime if p.is_file() else 0.0
+        if m != self._lic[0]:
+            d = {}
+            for rec in self._jsonl("licence_check.jsonl"):
+                if rec.get("retry"):  # couldn't check: keep the last real answer
+                    continue
+                d[rec["uid"]] = rec
+            self._lic = (m, d)
+        return self._lic[1]
+
+    def licence_bad(self, uid: str) -> str:
+        rec = self.licence().get(uid)
+        return rec.get("reason", "") if rec and rec.get("bad") else ""
+
+    # ---- Blender results (clean_models.py) ----
+    def cleaned(self) -> dict[tuple, dict]:
+        p = self.state / "clean_index.jsonl"
+        m = p.stat().st_mtime if p.is_file() else 0.0
+        if m != self._cidx[0]:
+            d = {}
+            for rec in self._jsonl("clean_index.jsonl"):
+                d[(rec["uid"], rec["mode"])] = rec
+            self._cidx = (m, d)
+        return self._cidx[1]
+
+    def cleaned_edit(self, uid: str) -> dict | None:
+        """The auto-cleaned (body removed) copy of this model, if it's up to date."""
+        rec = self.cleaned().get((uid, "strip"))
+        if not rec:
+            return None
+        fi = self.file_info(self.records[uid])
+        if not fi or rec.get("src_bytes") != fi[0]:
+            return None
+        return rec
+
+    def use_cleaned(self, uid: str) -> str:
+        rec = self.cleaned_edit(uid)
+        if not rec or not rec.get("ok"):
+            raise ValueError("no cleaned copy for this model")
+        with self.lock:
+            r = self.records[uid]
+            src = self.path_of(r)
+            keep = self.state / "originals"
+            keep.mkdir(exist_ok=True)
+            backup = keep / f"{safe_name(uid)}.glb"
+            if not backup.is_file():
+                shutil.copy2(src, backup)
+            shutil.copyfile(self.root / rec["out"], src)
+            pic = self.root / rec["pic"]
+            if pic.is_file():
+                shutil.copyfile(pic, self.thumb_path(uid))  # newer than the model, so it counts as its picture
+            r["edited"] = True  # CC BY: the credits must say it was changed
+            r["bytes"] = src.stat().st_size
+            self.ai.pop(uid, None)
+            self.checks.pop(uid, None)
+            d = self.decisions.get(uid, {})
+            self.decisions[uid] = {"uid": uid, "decision": "keep", "type": d.get("type") or r["type"],
+                                   "sub": d.get("sub", ""), "note": "", "name": r.get("name", ""), "file": r["file"],
+                                   "when": time.strftime("%Y-%m-%d %H:%M")}
+            self._save_decisions()
+            tmp = self.state / "done.jsonl.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                for x in self.records.values():
+                    f.write(json.dumps(x) + "\n")
+            os.replace(tmp, self.state / "done.jsonl")
+        self.fs_dirty()
+        if self.ai_worker:
+            self.ai_worker.add(uid)
+        return f"Using the cleaned version (original saved in _state\\originals). Kept."
+
+    # ---- look-alike groups ----
+    def look_alikes(self) -> dict[str, int]:
+        """uid -> group number, for models whose AI fingerprints are nearly the same (same type)."""
+        key = len(self.ai)
+        if self._groups[0] == key:
+            return self._groups[1]
+        uids = [u for u, a in self.ai.items() if u in self.records and "emb" in a
+                and self.exists(self.records[u])]
+        if len(uids) < 2:
+            self._groups = (key, {})
+            return {}
+        e = np.stack([self.emb(u) for u in uids])
+        e /= np.linalg.norm(e, axis=1, keepdims=True) + 1e-9
+        types = np.array([self.records[u]["type"] for u in uids])
+        parent = list(range(len(uids)))
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for i in range(0, len(uids), 1024):
+            sim = e[i:i + 1024] @ e.T
+            sim[types[i:i + 1024, None] != types[None, :]] = 0
+            for a, b in zip(*np.where(sim >= LOOK_ALIKE)):
+                a += i
+                if a < b:
+                    ra, rb = find(a), find(b)
+                    if ra != rb:
+                        parent[rb] = ra
+        roots: dict[int, list[int]] = {}
+        for i in range(len(uids)):
+            roots.setdefault(find(i), []).append(i)
+        out, n = {}, 0
+        for members in roots.values():
+            if len(members) > 1:
+                n += 1
+                for i in members:
+                    out[uids[i]] = n
+        self._groups = (key, out)
+        return out
+
+    def emb(self, uid: str) -> np.ndarray:
+        a = self.ai[uid]
+        if "_e" not in a:
+            a["_e"] = np.frombuffer(base64.b64decode(a["emb"]), np.float16).astype(np.float32)
+        return a["_e"]
+
+    def lying_flat(self, uid: str) -> bool:
+        c = self.checks.get(uid, {})
+        s = c.get("size")
+        typ = (self.decisions.get(uid, {}).get("type") or self.records[uid]["type"])
+        return bool(typ in UPRIGHT_TYPES and s and len(s) == 3 and max(s) > 0
+                    and s[1] <= min(s[0], s[2]) and s[1] < 0.35 * max(s[0], s[2]))
+
     def thumbs_todo(self) -> list[dict]:
         """Models that still need pictures: not-reviewed first, then the ones you decided
         (the AI learns from those), then the auto-rejected ones."""
         out = []
         for uid, r in self.records.items():
-            p = self.path_of(r)
-            if not p.is_file() or self.has_thumb(uid):
-                continue
-            size = p.stat().st_size
+            fi = self.file_info(r)
+            if not fi or self.has_thumb(uid):
+                continue  # (blank pictures are remade in Blender by Clean models, not here)
+            size = fi[0]
             if self.thumb_failed.get(uid, {}).get("bytes") == size:
                 continue
             d = self.decisions.get(uid, {})
@@ -575,6 +938,8 @@ class Dataset:
         tmp = t.with_suffix(".tmp")
         tmp.write_bytes(data)
         os.replace(tmp, t)
+        self._fs()
+        self._thumbs_m[t.name] = t.stat().st_mtime
         self.thumb_failed.pop(uid, None)
         if self.ai_worker:
             self.ai_worker.add(uid)
@@ -590,13 +955,30 @@ class Dataset:
     def ai_todo(self) -> list[str]:
         out = []
         for uid in self.records:
-            if not self.has_thumb(uid):
+            if not self.has_thumb(uid) or self.is_blank(uid):
                 continue
-            a = self.ai.get(uid)
-            if a and abs(a.get("thumb_mtime", 0) - self.thumb_path(uid).stat().st_mtime) < 1:
+            a = self.ai.get(uid) or self.ai_stale.get(uid)
+            if a and abs(a.get("thumb_mtime", 0) - self.thumb_mtime(uid)) < 1:
                 continue
             out.append(uid)
         return out
+
+    def scan_words(self, uid: str) -> bool:
+        """Name or Sketchfab tags mention a scan (photogrammetry, Polycam, museum...)."""
+        if uid not in self._scanw:
+            r = self.records[uid]
+            text = r.get("name", "")
+            try:
+                meta = json.loads(self.path_of(r).with_suffix(".json").read_text(encoding="utf-8"))
+                for t in meta.get("tags") or []:
+                    text += " " + (t if isinstance(t, str) else str(t.get("name", "")))
+            except Exception:  # noqa: BLE001
+                pass
+            self._scanw[uid] = bool(SCAN_WORDS.search(text))
+        return self._scanw[uid]
+
+    def scan_in_name(self, uid: str) -> bool:
+        return bool(SCAN_WORDS.search(self.records[uid].get("name", "")))
 
     # ---- hints ----
     def hints(self) -> dict[str, tuple[list[str], bool]]:
@@ -663,12 +1045,33 @@ class Dataset:
                 if a["type"] != r["type"] and a["cloth"] >= 0.5 and a["type_p"] >= 0.6:
                     h.append(f"AI thinks this is {a['type']} ({pct(a['type_p'])}), not {r['type']}")
                     serious = True
-                if a["body"] >= 0.35:
-                    h.append(f"AI sees a body, mannequin or character ({pct(a['body'])}): maybe Edit")
+                if a.get("body2", 0) >= 0.6 or a["body"] >= 0.35:
+                    h.append(f"AI sees a mannequin, body or character ({pct(a.get('body2', a['body']))}): maybe Edit")
+                    serious = True
+                if a.get("scan", 0) >= 0.7 or (self.scan_words(uid) and a.get("scan", 0) >= 0.4):
+                    h.append(f"AI thinks it may be a photoscan ({pct(a.get('scan'))})"
+                             + (", and the name/tags mention a scan" if self.scan_words(uid) else ""))
                     serious = True
                 if a["other"] >= 0.35:
                     h.append(f"AI thinks it may not be clothing (looks like {a['top_other']}, {pct(a['other'])})")
                     serious = True
+            if c and self.is_blank(uid):
+                h.append("picture came out blank (tiny, see-through or broken?): Clean models remakes it in Blender")
+                serious = True
+            if self.lying_flat(uid):
+                h.append("may be lying down (flat), not standing up")
+                serious = True
+            if a and a.get("baked", 0) >= 0.85:
+                h.append(f"AI: texture may have shadows painted in ({pct(a['baked'])}, rough guess)")
+            if self.ai_made(uid):
+                h.append(f"made with an AI 3D generator ('{self.ai_made(uid)}' is written inside the file)")
+                serious = True
+            lb = self.licence_bad(uid)
+            if lb:
+                h.append(f"licence re-check: {lb}")
+                serious = True
+            elif (self.licence().get(uid) or {}).get("gone"):
+                h.append("no longer on Sketchfab (its licence was checked when it was downloaded)")
             out[uid] = (h, serious)
         return out
 
@@ -677,8 +1080,7 @@ class Dataset:
         a = self.ai.get(uid)
         if not a or "emb" not in a:
             return None
-        if "_e" not in a:
-            a["_e"] = np.frombuffer(base64.b64decode(a["emb"]), np.float16).astype(np.float32)
+        self.emb(uid)
         c = self.checks.get(uid, {})
         extra = [a["cloth"], a["body"], a["other"], math.log1p(c.get("tris") or 0) / 10,
                  float((c.get("big_openings") or 0) > 0), float((c.get("handles") or 0) > 0),
@@ -693,7 +1095,7 @@ class Dataset:
                 feats[uid] = f
         labels = {}
         for uid, d in self.decisions.items():
-            if uid in feats and not d.get("note", "").startswith("auto") and d.get("decision") in ("keep", "reject"):
+            if uid in feats and not d.get("note", "").startswith(("auto", "claude")) and d.get("decision") in ("keep", "reject"):
                 labels[uid] = 1 if d["decision"] == "keep" else 0
         nk = sum(labels.values())
         nr = len(labels) - nk
@@ -724,7 +1126,7 @@ class Dataset:
             # Exact copies: keep one per group (yours if you kept one), auto-reject the rest.
             groups: dict[str, list[str]] = {}
             for uid, c in self.checks.items():
-                if uid in self.records and c.get("sha1") and self.path_of(self.records[uid]).is_file():
+                if uid in self.records and c.get("sha1") and self.exists(self.records[uid]):
                     groups.setdefault(c["sha1"], []).append(uid)
             copy_of: dict[str, str] = {}
             for g in groups.values():
@@ -734,8 +1136,19 @@ class Dataset:
                     for u in g[1:]:
                         copy_of[u] = g[0]
             changed = 0
+            self.licence()
             for uid, r in self.records.items():
                 d = self.decisions.get(uid)
+                lb = self.licence_bad(uid)
+                if lb:
+                    # Your rule: if the licence or AI use isn't clearly OK, leave it out. This beats any choice.
+                    why = f"auto: licence re-check: {lb}"
+                    if not d or d.get("note") != why:
+                        self.decisions[uid] = {"uid": uid, "decision": "reject", "type": r["type"], "note": why,
+                                               "name": r.get("name", ""), "file": r["file"],
+                                               "when": time.strftime("%Y-%m-%d %H:%M")}
+                        changed += 1
+                    continue
                 if d and not d.get("note", "").startswith("auto"):
                     continue  # you decided this one yourself: leave it
                 c = self.checks.get(uid, {})
@@ -744,7 +1157,9 @@ class Dataset:
                 h, serious = hints.get(uid, ([], True))
                 name = r.get("name", "")
                 decision, why = "", ""
-                if "roblox" in name.lower():
+                if self.ai_made(uid):
+                    decision, why = "reject", f"auto: made with an AI 3D generator ('{self.ai_made(uid)}' in the file)"
+                elif "roblox" in name.lower():
                     decision, why = "reject", "auto: Roblox"
                 elif LOW_POLY.search(name):
                     decision, why = "reject", "auto: low poly in the name"
@@ -757,9 +1172,18 @@ class Dataset:
                     decision, why = "reject", f"auto: AI says not clothing (looks like {a['top_other']}, {pct(a['other'])})"
                 elif a and a["cloth"] < 0.5 and any(x.startswith("name suggests not clothing") for x in h):
                     decision, why = "reject", f"auto: name and AI both say not clothing (clothing only {pct(a['cloth'])})"
+                elif self.scan_in_name(uid):
+                    decision, why = "reject", "auto: photoscan (the name says scan)"
+                elif a and "scan" in a and ((self.scan_words(uid) and a["scan"] >= 0.5) or a["scan"] >= opt.photoscan):
+                    decision, why = "reject", (f"auto: photoscan (AI {pct(a['scan'])}"
+                                               + (", name/tags say scan)" if self.scan_words(uid) else ")"))
+                elif (opt.auto_edit and a and a.get("body2", 0) >= opt.on_body
+                      and (a["body"] >= 0.2 or (c.get("big_pieces") or 0) >= 2)):
+                    decision, why = "edit", f"auto-edit: AI sees a mannequin or character with it ({pct(a['body2'])})"
                 elif kc is not None and kc <= opt.sure_reject:
                     decision, why = "reject", f"auto: very like the ones you rejected (keep chance {pct(kc)})"
                 elif (opt.auto_keep and a and not serious and a["type"] == r["type"] and a["body"] < 0.3
+                      and a.get("body2", 0) < 0.5 and a.get("scan", 0) < 0.5
                       and a["cloth"] >= (0.85 if kc is not None else 0.92)
                       and (kc is None or kc >= opt.sure_keep)):
                     decision = "keep"
@@ -780,22 +1204,37 @@ class Dataset:
             ak = sum(1 for d in self.decisions.values() if d.get("note", "").startswith("auto-keep"))
             ar = sum(1 for d in self.decisions.values()
                      if d.get("note", "").startswith("auto:") and d.get("decision") == "reject")
-            todo = sum(1 for u in self.records if u not in self.decisions and self.path_of(self.records[u]).is_file())
+            ae = sum(1 for d in self.decisions.values() if d.get("note", "").startswith("auto-edit"))
+            todo = sum(1 for u in self.records if u not in self.decisions and self.exists(self.records[u]))
             no_ai = sum(1 for u in self.records if u not in self.ai)
-            self.sort_info = (f"Auto-kept {ak}, auto-rejected {ar}, needs you {todo}."
+            self.sort_info = (f"Auto-kept {ak}, auto-rejected {ar}, auto-edit {ae}, needs you {todo}."
                               + (f" ({no_ai} models have no AI check yet.)" if no_ai else ""))
             self.sorts += 1
             return self.sort_info
 
+    def sub_of(self, uid: str, typ: str) -> tuple[str, str, float, bool]:
+        """(chosen sub-type, AI guess, AI sureness, chosen by you?) for a model of type typ."""
+        a = self.ai.get(uid) or {}
+        guess, p = (a.get("subs") or {}).get(typ, ["", 0.0])
+        d = self.decisions.get(uid, {})
+        if d.get("sub") and (d.get("type") or self.records[uid]["type"]) == typ and d["sub"] in sub_names(typ):
+            return d["sub"], guess, p, True
+        return (guess if guess and p >= SUB_MIN else "Other"), guess, p, False
+
     def items(self) -> list[dict]:
         hints = self.hints()
+        groups = self.look_alikes()
+        gsize: dict[int, int] = {}
+        for g in groups.values():
+            gsize[g] = gsize.get(g, 0) + 1
         out = []
         for uid, r in self.records.items():
             d = self.decisions.get(uid, {})
             c = self.checks.get(uid, {})
             a = self.ai.get(uid)
             t = self.thumb_path(uid)
-            thumb = f"/thumbs/{t.name}?v={int(t.stat().st_mtime)}" if self.has_thumb(uid) else ""
+            thumb = f"/thumbs/{t.name}?v={int(self.thumb_mtime(uid))}" if self.has_thumb(uid) and not self.is_blank(uid) else ""
+            ce = self.cleaned_edit(uid) if d.get("decision") == "edit" else None
             out.append({
                 "uid": uid, "name": r.get("name", ""), "type": r["type"], "file": r["file"].replace("\\", "/"),
                 "url": r.get("url", ""), "author": r.get("author", ""), "licence": r.get("licence", ""),
@@ -803,43 +1242,152 @@ class Dataset:
                 "pieces": c.get("pieces"), "mb": round(r.get("bytes", 0) / 1e6, 1),
                 "hints": hints.get(uid, ([], False))[0], "decision": d.get("decision", ""), "note": d.get("note", ""),
                 "new_type": d.get("type", "") or r["type"],
-                "exists": self.path_of(r).is_file(), "thumb": thumb,
+                **dict(zip(("sub", "sub_ai", "sub_p", "sub_mine"), self.sub_of(uid, d.get("type", "") or r["type"]))),
+                "exists": self.exists(r), "thumb": thumb,
                 "ai": None if not a else {"cloth": a["cloth"], "body": a["body"], "other": a["other"],
+                                          "body2": a.get("body2"), "scan": a.get("scan"), "kind": a.get("kind", ""),
                                           "type": a["type"], "type_p": a["type_p"], "top": a["top"]},
                 "kc": self.keep_chance.get(uid),
+                "grp": groups.get(uid, 0), "grp_n": gsize.get(groups.get(uid, 0), 0),
+                "flat": self.lying_flat(uid), "aimade": self.ai_made(uid), "blank": self.is_blank(uid), "lic": self.licence_bad(uid),
+                "baked": (a or {}).get("baked"),
+                "clean_pic": (f"/cleanpic/{safe_name(uid)}.jpg?v={int(ce.get('when', 0))}"
+                              if ce and ce.get("ok") else ""),
+                "clean_info": ("; ".join(ce.get("removed", [])) if ce and ce.get("ok")
+                               else (ce.get("why") or ce.get("error", "")) if ce else ""),
             })
+        # Best-of ranking inside each type + sub-type (not rejected): keep chance, else AI clothing score.
+        ranks: dict[tuple, list] = {}
+        for it in out:
+            if it["exists"] and it["decision"] != "reject":
+                score = it["kc"] if it["kc"] is not None else ((it["ai"] or {}).get("cloth") or 0) - 1
+                ranks.setdefault((it["new_type"], it["sub"]), []).append((-score, it["name"].lower(), it))
+        for lst in ranks.values():
+            lst.sort(key=lambda x: (x[0], x[1]))
+            for k, (_, _, it) in enumerate(lst, 1):
+                it["rank"], it["rank_n"] = k, len(lst)
         out.sort(key=lambda x: (x["type"], x["name"].lower()))
         return out
 
     def status(self) -> dict:
-        have = [u for u, r in self.records.items() if self.path_of(r).is_file()]
+        have = [u for u, r in self.records.items() if self.exists(r)]
         w = self.ai_worker
         return {"models": len(have), "thumbs": sum(1 for u in have if self.has_thumb(u)),
-                "thumb_failed": sum(1 for u in have if u in self.thumb_failed),
+                "thumb_failed": sum(1 for u in have if u in self.thumb_failed and not self.has_thumb(u)),
+                "blank": sum(1 for u in have if self.is_blank(u)),
                 "ai": sum(1 for u in have if u in self.ai), "ai_state": w.state if w else "off",
                 "ai_queue": len(w.queue) if w else 0, "learn": self.learn_info, "sort": self.sort_info,
                 "sorts": self.sorts}
 
     # ---- decisions ----
-    def decide(self, uid: str, decision: str, new_type: str, note: str = "") -> None:
+    def decide(self, uid: str, decision: str, new_type: str, note: str = "", sub: str = "") -> str:
+        """Saves your choice; returns the model's sub-type afterwards."""
         if uid not in self.records or decision not in ("keep", "reject", "edit", ""):
             raise ValueError("bad decision")
         if new_type and new_type not in TYPES:
             raise ValueError("bad type")
+        if sub and sub not in sub_names(new_type or self.records[uid]["type"]):
+            raise ValueError("bad sub-type")
         with self.lock:
             r = self.records[uid]
             if decision == "" and not new_type:
                 self.decisions.pop(uid, None)
             else:
                 self.decisions[uid] = {"uid": uid, "decision": decision, "type": new_type or r["type"],
-                                       "note": note, "name": r.get("name", ""), "file": r["file"],
+                                       "note": note, "name": r.get("name", ""), "file": r["file"], "sub": sub,
                                        "when": time.strftime("%Y-%m-%d %H:%M")}
             self._save_decisions()
+            return self.sub_of(uid, new_type or r["type"])[0]
+
+    def keep_one(self, uid: str) -> str:
+        """Keep this model and reject the other models in its look-alike group."""
+        g = self.look_alikes().get(uid)
+        if not g:
+            raise ValueError("not in a look-alike group")
+        with self.lock:
+            n = 0
+            for u, gg in self.look_alikes().items():
+                r = self.records[u]
+                d = self.decisions.get(u, {})
+                if gg != g:
+                    continue
+                if u == uid:
+                    self.decisions[u] = {**d, "uid": u, "decision": "keep", "type": d.get("type") or r["type"],
+                                         "note": "", "name": r.get("name", ""), "file": r["file"],
+                                         "when": time.strftime("%Y-%m-%d %H:%M")}
+                else:
+                    self.decisions[u] = {"uid": u, "decision": "reject", "type": d.get("type") or r["type"],
+                                         "note": f"look-alike of '{self.records[uid].get('name', '')}'",
+                                         "name": r.get("name", ""), "file": r["file"],
+                                         "when": time.strftime("%Y-%m-%d %H:%M")}
+                    n += 1
+            self._save_decisions()
+        return f"Kept 1, rejected {n} look-alike(s)."
+
+    # ---- balance report ----
+    def report(self) -> str:
+        it = [x for x in self.items() if x["exists"]]
+        def esc(t):
+            return str(t).replace("&", "&amp;").replace("<", "&lt;")
+        mine = lambda x: x["decision"] and not x["note"].startswith("auto")
+        rows = []
+        tot = {"keep": 0, "auto": 0, "edit": 0, "todo": 0, "rej": 0}
+        for typ in TYPES:
+            ti = [x for x in it if x["new_type"] == typ]
+            kept = [x for x in ti if x["decision"] == "keep"]
+            c = {"keep": sum(1 for x in kept if mine(x)), "auto": sum(1 for x in kept if not mine(x)),
+                 "edit": sum(1 for x in ti if x["decision"] == "edit"),
+                 "todo": sum(1 for x in ti if not x["decision"]),
+                 "rej": sum(1 for x in ti if x["decision"] == "reject")}
+            for k in tot:
+                tot[k] += c[k]
+            have = c["keep"] + c["auto"]
+            bar = min(100, round(100 * have / TARGET_PER_TYPE))
+            colour = "#3fa66b" if have >= TARGET_PER_TYPE else ("#e0a040" if have >= TARGET_PER_TYPE / 2 else "#d0504a")
+            subs = {}
+            for x in kept:
+                subs[x["sub"]] = subs.get(x["sub"], 0) + 1
+            sub_txt = ", ".join(f"{esc(k)} {v}" for k, v in sorted(subs.items(), key=lambda kv: -kv[1]))
+            rows.append(f"<tr><td><b>{typ}</b></td><td>{have}</td><td>{c['keep']}</td><td>{c['auto']}</td>"
+                        f"<td>{c['edit']}</td><td>{c['todo']}</td><td>{c['rej']}</td>"
+                        f"<td><div class='bar'><i style='width:{bar}%;background:{colour}'></i></div></td>"
+                        f"<td class='subs'>{sub_txt}</td></tr>")
+        lic = self.licence()
+        checked = sum(1 for x in it if x["uid"] in lic)
+        bad = sum(1 for x in it if x["lic"])
+        gone = sum(1 for x in it if (lic.get(x["uid"]) or {}).get("gone"))
+        cl = self.cleaned()
+        cok = [r for (u, m), r in cl.items() if m == "clean" and r.get("ok")]
+        cfail = [r for (u, m), r in cl.items() if m == "clean" and not r.get("ok")]
+        sok = sum(1 for (u, m), r in cl.items() if m == "strip" and r.get("ok"))
+        sfail = sum(1 for (u, m), r in cl.items() if m == "strip" and not r.get("ok"))
+        dec = sum(1 for r in cok if r.get("tris_before", 0) > r.get("tris", 0))
+        resized = sum(1 for r in cok if any(t.get("resized") for t in r.get("textures", [])))
+        missing = sum(1 for r in cok if r.get("missing_textures"))
+        notex = sum(1 for r in cok if not r.get("textures"))
+        kept_n = tot["keep"] + tot["auto"]
+        return f"""<!doctype html><html><head><meta charset="utf-8"><title>ThreadSmith - dataset report</title>
+<style>body{{background:#16181c;color:#e6e6e6;font:14px system-ui,Segoe UI,sans-serif;margin:20px}}
+table{{border-collapse:collapse;margin:10px 0}} td,th{{border-bottom:1px solid #33373f;padding:5px 9px;text-align:left;vertical-align:top}}
+th{{color:#9aa0a8;font-weight:600}} .bar{{width:140px;height:9px;background:#2b2f36;border-radius:4px;overflow:hidden}}
+.bar i{{display:block;height:100%}} .subs{{color:#9aa0a8;font-size:12px;max-width:520px}} a{{color:#5fb3d9}}
+.box{{background:#22252b;border:1px solid #33373f;border-radius:8px;padding:10px 14px;margin:10px 0;max-width:900px}}</style></head><body>
+<h2>Dataset report</h2><p><a href="/">&larr; back to the review page</a></p>
+<p>Goal: about {TARGET_PER_TYPE} kept per type (green = there, orange = half way, red = under half).
+Kept in total: <b>{kept_n}</b> · Edit {tot['edit']} · Not decided {tot['todo']} · Rejected {tot['rej']}</p>
+<table><tr><th>Type</th><th>Kept</th><th>by you</th><th>auto</th><th>Edit</th><th>Not decided</th><th>Rejected</th><th>Goal</th><th>Kept by sub-type</th></tr>
+{''.join(rows)}</table>
+<div class="box"><b>Licence re-check</b> (recheck_licences.py): {checked} of {len(it)} checked · <b>{bad}</b> failed
+(auto-rejected) · {gone} no longer on Sketchfab (licence was checked when downloaded, so they stay).</div>
+<div class="box"><b>Cleaned training copies</b> (Clean models, in <code>_clean</code>): {len(cok)} done, {len(cfail)} failed ·
+{dec} heavy meshes cut down · {resized} with textures shrunk · {missing} with missing textures · {notex} with no texture at all.</div>
+<div class="box"><b>Edit pile helper</b>: {sok} auto-cleaned (check them under Show &rarr; To edit), {sfail} where it couldn't find the body.</div>
+</body></html>"""
 
     def _save_decisions(self) -> None:
         tmp = self.root / "review.csv.tmp"
         with open(tmp, "w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=["uid", "decision", "type", "note", "name", "file", "when"])
+            w = csv.DictWriter(f, fieldnames=["uid", "decision", "type", "sub", "note", "name", "file", "when"])
             w.writeheader()
             for row in self.decisions.values():
                 w.writerow({k: row.get(k, "") for k in w.fieldnames})
@@ -866,7 +1414,8 @@ class Dataset:
                 elif flagged and d.get("decision") != "keep":
                     folder = Path("_check") / typ
                 else:
-                    folder = Path(typ)
+                    r["sub"] = self.sub_of(uid, typ)[0]
+                    folder = Path(typ) / r["sub"]
                 new_rel = folder / old.name
                 review = {"reject": "rejected", "edit": "edit", "keep": "kept"}.get(d.get("decision", ""), "")
                 if new_rel.as_posix() != r["file"].replace("\\", "/"):
@@ -883,7 +1432,7 @@ class Dataset:
                 if j.is_file():
                     try:
                         meta = json.loads(j.read_text(encoding="utf-8"))
-                        meta.update({"file": r["file"], "type": typ, "review": review,
+                        meta.update({"file": r["file"], "type": typ, "subtype": r.get("sub", ""), "review": review,
                                      "edited": bool(r.get("edited"))})
                         j.write_text(json.dumps(meta, indent=2), encoding="utf-8")
                     except Exception:  # noqa: BLE001
@@ -896,6 +1445,7 @@ class Dataset:
             shutil.copy2(self.state / "done.jsonl", self.state / "done.jsonl.bak")
             os.replace(tmp, self.state / "done.jsonl")
             self.write_credits()
+        self.fs_dirty()
         rej = sum(1 for r in self.records.values() if r.get("review") == "rejected")
         ed = sum(1 for r in self.records.values() if r.get("review") == "edit")
         kept = len(self.records) - rej - ed
@@ -910,10 +1460,10 @@ class Dataset:
                       key=lambda r: (r["type"], r["name"].lower()))
         with open(self.root / "credits.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["type", "file", "title", "author", "author_url", "licence", "licence_url", "model_url", "flag",
+            w.writerow(["type", "subtype", "file", "title", "author", "author_url", "licence", "licence_url", "model_url", "flag",
                         "changed"])
             for r in kept:
-                w.writerow([r["type"], r["file"], r["name"], r["author"], r.get("author_url", ""), r["licence"],
+                w.writerow([r["type"], r.get("sub", ""), r["file"], r["name"], r["author"], r.get("author_url", ""), r["licence"],
                             r.get("licence_url", ""), r["url"], r.get("flag", ""),
                             "extra parts removed" if r.get("edited") else ""])
         lines = [
@@ -997,7 +1547,52 @@ class AIChecker:
         self.text = tm.cpu().numpy()
         self.scale = float(self.model.logit_scale.exp().float().item())
         self.labels, self.kinds, self.types = labels, np.array(kinds), np.array(types)
+        self.q = {}
+        with torch.no_grad():
+            for name, (yes, no) in QUESTIONS.items():
+                words = [tpl.format(w) for w in yes + no for tpl in QUESTION_TEMPLATES]
+                t = tok(words, padding=True, return_tensors="pt")
+                e = _feat(self.model.get_text_features(input_ids=t["input_ids"].to(self.dev),
+                                                       attention_mask=t["attention_mask"].to(self.dev))).float()
+                e = e / e.norm(dim=-1, keepdim=True)
+                e = e.view(len(yes) + len(no), len(QUESTION_TEMPLATES), -1).mean(1)
+                e = e / e.norm(dim=-1, keepdim=True)
+                self.q[name] = (e.cpu().numpy(), len(yes))
+            self.sub = {}
+            for typ, subs in SUBTYPES.items():
+                words, owner = [], []
+                for k, (sname, ws) in enumerate(subs.items()):
+                    words += ws
+                    owner += [k] * len(ws)
+                embs = []
+                for tpl in PROMPT_TEMPLATES:
+                    t = tok([tpl.format(w) for w in words], padding=True, return_tensors="pt")
+                    e = _feat(self.model.get_text_features(input_ids=t["input_ids"].to(self.dev),
+                                                           attention_mask=t["attention_mask"].to(self.dev))).float()
+                    embs.append(e / e.norm(dim=-1, keepdim=True))
+                e = torch.stack(embs).mean(0)
+                e = e / e.norm(dim=-1, keepdim=True)
+                self.sub[typ] = (e.cpu().numpy(), np.array(owner), list(subs))
         print("AI check: ready.")
+
+    def rescore_stale(self) -> None:
+        """Answer new AI questions from the saved picture numbers (no need to look at the pictures again)."""
+        stale = list(self.ds.ai_stale.values())
+        if not stale:
+            return
+        self.state = f"updating {len(stale)} AI results with the new questions"
+        print(f"AI check: updating {len(stale)} results with the new questions (fast, no pictures needed)...")
+        key = labels_key()
+        for a in stale:
+            emb = np.frombuffer(base64.b64decode(a["emb"]), np.float16).astype(np.float32)
+            emb /= np.linalg.norm(emb) or 1.0
+            rec = {k: a[k] for k in ("uid", "v", "model", "thumb_mtime", "emb") if k in a}
+            rec["labels"] = key
+            rec.update(self._summary(emb))
+            self.ds.append_jsonl("ai.jsonl", rec)
+            self.ds.ai[a["uid"]] = rec
+            self.ds.ai_stale.pop(a["uid"], None)
+        print("AI check: " + self.ds.auto_sort(self.opt))
 
     def _summary(self, e: np.ndarray) -> dict:
         z = self.scale * (self.text @ e)
@@ -1007,7 +1602,23 @@ class AIChecker:
         tp = {t: float(p[self.types == t].sum()) for t in TYPES}
         best_t = max(tp, key=tp.get)
         oth = np.where(self.kinds == "other")[0]
-        return {"cloth": round(cloth, 4), "body": round(float(p[self.kinds == "body"].sum()), 4),
+        cl = np.where(self.kinds == "cloth")[0]
+        extra = {"kind": self.labels[int(cl[p[cl].argmax()])]}
+        for name, (qe, n) in self.q.items():
+            qz = self.scale * (qe @ e)
+            qp = np.exp(qz - qz.max())
+            qp /= qp.sum()
+            extra[name] = round(float(qp[:n].sum()), 4)
+        subs = {}
+        for typ, (se, owner, names) in self.sub.items():
+            sz = self.scale * (se @ e)
+            sp = np.exp(sz - sz.max())
+            sp /= sp.sum()
+            per = np.bincount(owner, weights=sp, minlength=len(names))
+            k = int(per.argmax())
+            subs[typ] = [names[k], round(float(per[k]), 3)]
+        extra["subs"] = subs
+        return {**extra, "cloth": round(cloth, 4), "body": round(float(p[self.kinds == "body"].sum()), 4),
                 "other": round(float(p[oth].sum()), 4), "type": best_t,
                 "type_p": round(tp[best_t] / max(cloth, 1e-9), 4), "top": self.labels[int(p.argmax())],
                 "top_other": self.labels[int(oth[p[oth].argmax()])]}
@@ -1023,6 +1634,10 @@ class AIChecker:
                 mtime = t.stat().st_mtime
             except Exception:  # noqa: BLE001
                 continue
+            if float(np.asarray(im.convert("L").resize((64, 64)), np.float32).std()) < 2.0:
+                self.ds.blank[uid] = [mtime, True]  # empty picture: no AI result from it
+                continue
+            self.ds.blank[uid] = [mtime, False]
             w, h = im.size
             tw, th = w // 2, h // 2
             imgs += [im.crop((x * tw, y * th, (x + 1) * tw, (y + 1) * th)) for y in range(2) for x in range(2)]
@@ -1045,6 +1660,21 @@ class AIChecker:
 
     def _run(self) -> None:
         since_sort, last_sort = 0, time.time()
+        if self.ds.ai_stale:
+            try:
+                self._load()
+                self.rescore_stale()
+                self.state = "ready"
+            except ImportError as exc:
+                self.state = f"off: {exc.name or exc} isn't installed in this Python (run it with ComfyUI's Python)"
+                print("AI check is " + self.state)
+                self.enabled = False
+                return
+            except Exception as exc:  # noqa: BLE001
+                self.state = f"error: {type(exc).__name__}: {exc}"[:300]
+                print("AI check stopped: " + self.state)
+                self.enabled = False
+                return
         while True:
             with self.cv:
                 while not self.queue:
@@ -1053,6 +1683,17 @@ class AIChecker:
                     if since_sort and time.time() - last_sort > 45:
                         break
                     self.cv.wait(timeout=5)
+                    if time.time() - getattr(self, "_last_scan", 0) > 120:  # pictures made by Clean models
+                        self._last_scan = time.time()
+                        self.cv.release()
+                        try:
+                            self.ds.scan_blank(quiet=True)
+                            new = self.ds.ai_todo()
+                        finally:
+                            self.cv.acquire()
+                        for u in new:
+                            if u not in self.queue:
+                                self.queue.append(u)
                 batch = self.queue[:8]
                 del self.queue[:8]
             if not batch:
@@ -1123,6 +1764,7 @@ PAGE = r"""<!doctype html>
  .bk.on{background:var(--keep);border-color:var(--keep)} .br.on{background:var(--rej);border-color:var(--rej)}
  .be.on{background:var(--edit);border-color:var(--edit)} .note{color:var(--dim);font-size:12px;font-style:italic}
  .bai{margin-top:3px;font-size:12px;padding:3px;color:var(--ai)}
+ .info .ai button{font-size:11px;padding:2px 6px;margin-left:4px}
  .badge{font-size:11px;padding:1px 6px;border-radius:9px;background:#2b2f36;border:1px solid var(--line)}
  #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#2b2f36;border:1px solid var(--line);padding:8px 14px;border-radius:8px;display:none;z-index:9}
  .pager{display:flex;gap:6px;align-items:center}
@@ -1135,15 +1777,23 @@ PAGE = r"""<!doctype html>
  <label>Type <select id="ftype"></select></label>
  <label>Show <select id="fshow">
    <option value="todo">Needs you (not sure)</option><option value="autoreject">Auto-rejected</option>
-   <option value="autokeep">Auto-kept</option><option value="all">All</option>
+   <option value="autokeep">Auto-kept</option><option value="autoedit">Auto: to Edit (mannequin/character)</option>
+   <option value="maybody">AI: maybe on a mannequin/character</option><option value="mayscan">AI: maybe a photoscan</option>
+   <option value="groups">Look-alike groups (near-copies)</option><option value="flat">May be lying down</option>
+   <option value="blank">Blank pictures</option><option value="lic">Licence problems</option><option value="aimade">Made with AI tools</option>
+   <option value="baked">AI: maybe shadows painted in (rough)</option>
+   <option value="all">All</option>
    <option value="keep">Kept (all)</option><option value="edit">To edit</option><option value="reject">Rejected (all)</option></select></label>
+ <label>Sub-type <select id="fsub"><option value="">All</option></select></label>
+ <label>What it is <select id="fkind"><option value="">Anything</option></select></label>
  <label>Sort <select id="fsort"><option value="ai">AI: least clothing-like first</option><option value="kc">Keep chance (low first)</option>
-   <option value="hints">Most problems first</option><option value="name">Name</option><option value="tris">Triangles</option></select></label>
+   <option value="hints">Most problems first</option><option value="name">Name</option><option value="best">Best first (by sub-type)</option><option value="tris">Triangles</option></select></label>
  <label>Per page <select id="fsize"><option>24</option><option selected>48</option><option>96</option></select></label>
  <input id="fsearch" placeholder="Search name" size="14">
  <div class="pager"><button id="prev">&#9664;</button><span id="pinfo"></span><button id="next">&#9654;</button></div>
  <span class="grow"></span>
  <span class="stats" id="stats"></span>
+ <a href="/report" target="_blank"><button>Report</button></a>
  <button id="resort" title="Learn from your latest choices and sort the not-reviewed models again">Re-sort with AI</button>
  <button id="keepRest" title="Keep every model on this page that isn't marked yet (Shift+K)">Keep rest of page</button>
  <button id="apply" title="Move files to match the decisions and rewrite the credits">Apply decisions</button>
@@ -1152,12 +1802,12 @@ PAGE = r"""<!doctype html>
  <button id="pause">Pause pictures</button><button id="refresh">AI sorted more models: refresh list</button>
  <span id="wlearn"></span></div>
 <div class="help">Fast way: look over the page, <b>click the picture</b> of each bad one (marks Reject), then <kbd>Shift</kbd>+<kbd>K</kbd> keeps the rest and brings in more.
- Keys for the selected model: <kbd>K</kbd> keep &nbsp;<kbd>X</kbd> reject &nbsp;<kbd>E</kbd> edit (good garment + extra stuff) &nbsp;<kbd>A</kbd> keep as the AI's type &nbsp;<kbd>U</kbd> undo mark &nbsp;<kbd>T</kbd> change type &nbsp;<kbd>V</kbd> 3D view &nbsp;
+ Keys for the selected model: <kbd>K</kbd> keep &nbsp;<kbd>X</kbd> reject &nbsp;<kbd>E</kbd> edit (good garment + extra stuff) &nbsp;<kbd>A</kbd> keep as the AI's type &nbsp;<kbd>U</kbd> undo mark &nbsp;<kbd>T</kbd> change type &nbsp;<kbd>S</kbd> change sub-type &nbsp;<kbd>V</kbd> 3D view &nbsp;
  <kbd>&larr;</kbd><kbd>&rarr;</kbd> move &nbsp;<kbd>N</kbd>/<kbd>P</kbd> next/previous page. Orange lines and blue AI lines are guesses: you decide.</div>
 <div id="grid"></div><div id="msg"></div>
 <div id="shots"><div class="t" id="shotsText">Making pictures. Keep this tab open in front (a hidden tab pauses it). You can review while it works.</div><iframe id="shotsFrame" title="picture maker"></iframe></div>
 <script>
-const TYPES = __TYPES__;
+const TYPES = __TYPES__, SUBS = __SUBS__;
 let items = [], view = [], page = 0, sel = 0, lastSorts = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1170,18 +1820,38 @@ async function load(){
   const ft = $('ftype'); let cur = ft.value; if (cur === '' && !ft.options.length) { try { cur = localStorage.tsType || ''; } catch(e) {} }
   ft.innerHTML = '<option value="">All types</option>' + TYPES.map(t => {
     const n = items.filter(i => i.type === t && i.exists).length; return `<option value="${t}">${t} (${n})</option>`; }).join('');
-  ft.value = cur; filter(true);
+  ft.value = cur;
+  const fk = $('fkind'), ck = fk.value, kinds = {};
+  items.forEach(i => { if (i.exists && i.ai && i.ai.kind) kinds[i.ai.kind] = (kinds[i.ai.kind] || 0) + 1; });
+  fk.innerHTML = '<option value="">Anything</option>' + Object.keys(kinds).sort().map(k =>
+    `<option value="${esc(k)}">${esc(k.replace(/^an? /, ''))} (${kinds[k]})</option>`).join('');
+  fk.value = ck; subOptions(); filter(true);
   $('refresh').style.display = 'none';
   try { lastSorts = (await (await fetch('/api/status')).json()).sorts; } catch(e) {}
 }
+function subOptions(){
+  const fs = $('fsub'), cur = fs.value, t = $('ftype').value, cnt = {};
+  items.forEach(i => { if (i.exists && (!t || i.new_type === t)) cnt[i.sub] = (cnt[i.sub] || 0) + 1; });
+  const names = t ? SUBS[t] : [...new Set(Object.values(SUBS).flat())].sort();
+  fs.innerHTML = '<option value="">All</option>' + names.filter(n => cnt[n]).map(n => `<option value="${esc(n)}">${esc(n)} (${cnt[n]})</option>`).join('');
+  fs.value = [...fs.options].some(o => o.value === cur) ? cur : '';
+}
 function filter(keepPage){
-  const t = $('ftype').value, s = $('fshow').value, q = $('fsearch').value.toLowerCase(), so = $('fsort').value;
+  const t = $('ftype').value, s = $('fshow').value, q = $('fsearch').value.toLowerCase(), so = $('fsort').value, k = $('fkind').value;
+  const mine = i => i.decision && !isAuto(i);
   try { localStorage.tsType = t; } catch(e) {}
-  view = items.filter(i => i.exists && (!t || i.type === t) && (!q || i.name.toLowerCase().includes(q)) && (
+  view = items.filter(i => i.exists && (!t || i.type === t) && (!q || i.name.toLowerCase().includes(q)) && (!k || (i.ai && i.ai.kind === k)) && (!$('fsub').value || i.sub === $('fsub').value) && (
+    (s === 'autoedit' && isAuto(i) && i.decision === 'edit') ||
+    (s === 'maybody' && !mine(i) && i.ai && (i.ai.body2 ?? 0) >= 0.6) ||
+    (s === 'mayscan' && !mine(i) && i.ai && (i.ai.scan ?? 0) >= 0.7) ||
+    (s === 'groups' && i.grp_n > 1) || (s === 'flat' && i.flat) || (s === 'blank' && i.blank) ||
+    (s === 'lic' && i.lic) || (s === 'aimade' && i.aimade) || (s === 'baked' && (i.baked ?? 0) >= 0.85) ||
     s === 'all' || (s === 'todo' && !i.decision) || (s === 'autoreject' && isAuto(i) && i.decision === 'reject') ||
     (s === 'autokeep' && isAuto(i) && i.decision === 'keep') || i.decision === s));
   const cl = i => i.ai ? i.ai.cloth : 2;
-  if (so === 'ai') view.sort((a,b) => cl(a) - cl(b) || a.name.localeCompare(b.name));
+  if (s === 'groups') view.sort((a,b) => a.grp - b.grp || (a.rank ?? 1e9) - (b.rank ?? 1e9));
+  else if (so === 'best') view.sort((a,b) => a.new_type.localeCompare(b.new_type) || a.sub.localeCompare(b.sub) || (a.rank ?? 1e9) - (b.rank ?? 1e9));
+  else if (so === 'ai') view.sort((a,b) => cl(a) - cl(b) || a.name.localeCompare(b.name));
   else if (so === 'kc') view.sort((a,b) => (a.kc ?? 2) - (b.kc ?? 2));
   else if (so === 'hints') view.sort((a,b) => b.hints.length - a.hints.length || a.name.localeCompare(b.name));
   else if (so === 'tris') view.sort((a,b) => (a.tris||0) - (b.tris||0));
@@ -1197,7 +1867,9 @@ function aiLine(i){
   if (!i.ai) return i.thumb ? '<div class="ai">AI: waiting to check</div>' : '<div class="ai">AI: needs a picture first</div>';
   const a = i.ai, bad = a.cloth < 0.5;
   let s = `AI: ${pc(a.cloth)} clothing · looks like ${esc(a.top)}`;
-  if (a.cloth >= 0.5) s += ` · ${esc(a.type)} ${pc(a.type_p)}`;
+  if (a.cloth >= 0.5) s += ` · ${esc(a.type)} ${pc(a.type_p)}` + (a.kind ? ` (${esc(a.kind.replace(/^an? /, ''))})` : '');
+  if ((a.body2 ?? 0) >= 0.5) s += ` · mannequin/character ${pc(a.body2)}`;
+  if ((a.scan ?? 0) >= 0.5) s += ` · photoscan ${pc(a.scan)}`;
   if (i.kc != null) s += ` · keep chance ${pc(i.kc)}`;
   return `<div class="ai ${bad?'bad':''}">${s}</div>`;
 }
@@ -1210,21 +1882,31 @@ function draw(){
     const c = document.createElement('div');
     c.className = 'card' + (i.decision ? ' ' + i.decision : '') + (n === sel ? ' sel' : '');
     const typeSel = TYPES.map(t => `<option ${t===i.new_type?'selected':''}>${t}</option>`).join('');
+    const subSel = (SUBS[i.new_type] || ['Other']).map(s => `<option value="${esc(s)}" ${s===i.sub?'selected':''}>${esc(s)}${s===i.sub_ai && i.sub_p >= 0.45 ? ' (AI)' : ''}</option>`).join('');
     const nums = i.tris == null ? 'not checked' : `${(i.tris/1000).toFixed(1)}k tris · ${i.openings ?? '?'} openings` +
       (i.handles ? ` · ${i.handles} tunnels` : '') + ` · ${i.pieces ?? '?'} pieces · ${i.mb} MB`;
     const useAi = i.ai && i.ai.cloth >= 0.5 && i.ai.type !== i.new_type;
-    c.innerHTML = `<div class="pic">${i.thumb ? `<img src="${i.thumb}" loading="lazy" alt="">` : viewer(i)}
+    const extra = (i.rank ? `<div class="meta">#${i.rank} of ${i.rank_n} in ${esc(i.new_type)} › ${esc(i.sub)}</div>` : '') +
+      (i.grp_n > 1 ? `<div class="ai">Look-alike group ${i.grp}: ${i.grp_n} models <button class="bgrp" title="Keep this one and reject the others in its group">Keep this, reject the other ${i.grp_n-1}</button></div>` : '') +
+      (i.clean_pic ? `<div class="ai">Auto-cleaned: ${esc(i.clean_info)} <button class="bcl">Use cleaned version</button> <button class="bco">Show original</button></div>` :
+       (i.decision === 'edit' && i.clean_info ? `<div class="note">Auto-clean couldn't do it: ${esc(i.clean_info)}</div>` : ''));
+    const picSrc = i.clean_pic || i.thumb;
+    c.innerHTML = `<div class="pic">${picSrc ? `<img src="${picSrc}" loading="lazy" alt="">` : viewer(i)}
+        ${i.clean_pic ? '<span class="badge" style="position:absolute;left:6px;top:6px;background:#a070e0">cleaned</span>' : ''}
         ${i.thumb ? '<button class="b3d" title="Spin it in 3D (V)">3D</button>' : ''}</div>
       <div class="info"><div class="name" title="${esc(i.name)}">${esc(i.name)}</div>
       <div class="meta"><span class="badge">${esc(i.type)}</span> ${nums}</div>
       <div class="meta">${esc(i.licence)} · ${esc(i.author)} · <a href="${esc(i.url)}" target="_blank">Sketchfab page</a></div>
       ${aiLine(i)}
+      ${extra}
       ${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}
       ${i.hints.length ? i.hints.map(h => `<div class="hint">&#9888; ${esc(h)}</div>`).join('') : '<div class="ok">no problems found</div>'}
       <div class="row"><button class="bk ${i.decision==='keep'?'on':''}">Keep</button>
         <button class="br ${i.decision==='reject'?'on':''}">Reject</button>
         <button class="be ${i.decision==='edit'?'on':''}" title="Good garment, but has a mannequin/character/extra parts">Edit</button>
-        <select title="Garment type">${typeSel}</select></div>
+        <select class="tsel" title="Garment type">${typeSel}</select></div>
+      <div class="row"><select class="ssel" title="Sub-type${i.sub_ai ? ` (AI guess: ${esc(i.sub_ai)} ${pc(i.sub_p)})` : ''}" style="flex:1">${subSel}</select>
+        <span class="meta" style="align-self:center">${i.sub_mine ? 'your sub-type' : (i.sub_ai ? `AI ${pc(i.sub_p)}` : '')}</span></div>
       ${useAi ? `<button class="bai" title="Keep it, with the type the AI thinks (A)">Keep as ${esc(i.ai.type)} (AI's guess)</button>` : ''}</div>`;
     c.addEventListener('click', e => { if (e.target.closest('button,select,a,model-viewer')) return;
       sel = n; mark();
@@ -1232,29 +1914,40 @@ function draw(){
     c.querySelector('.bk').onclick = () => { sel = n; decide(i, i.decision==='keep' && !isAuto(i) ? '' : 'keep'); };
     c.querySelector('.br').onclick = () => { sel = n; decide(i, i.decision==='reject' && !isAuto(i) ? '' : 'reject'); };
     c.querySelector('.be').onclick = () => { sel = n; decide(i, i.decision==='edit' ? '' : 'edit'); };
-    c.querySelector('select').onchange = e => { sel = n; decide(i, i.decision || 'keep', e.target.value); };
+    c.querySelector('.tsel').onchange = e => { sel = n; decide(i, i.decision || 'keep', e.target.value); };
+    c.querySelector('.ssel').onchange = e => { sel = n; decide(i, i.decision || 'keep', i.new_type, e.target.value); };
     const b3 = c.querySelector('.b3d'); if (b3) b3.onclick = () => { sel = n; show3d(c, i); };
+    const bg = c.querySelector('.bgrp'); if (bg) bg.onclick = async () => { const r = await fetch('/api/keep_one?uid=' + encodeURIComponent(i.uid), {method:'POST'}); toast(await r.text()); load(); };
+    const bc = c.querySelector('.bcl'); if (bc) bc.onclick = async () => { const r = await fetch('/api/use_cleaned?uid=' + encodeURIComponent(i.uid), {method:'POST'}); toast(await r.text()); load(); };
+    const bo = c.querySelector('.bco'); if (bo) bo.onclick = () => { const im = c.querySelector('.pic img');
+      if (im) { const showing = im.getAttribute('src') === i.clean_pic; im.src = showing ? (i.thumb || '') : i.clean_pic; bo.textContent = showing ? 'Show cleaned' : 'Show original';
+        if (showing && !i.thumb) show3d(c, i); } };
     const ba = c.querySelector('.bai'); if (ba) ba.onclick = () => { sel = n; decide(i, 'keep', i.ai.type); };
     g.appendChild(c);
   });
 }
 function show3d(c, i){ const p = c.querySelector('.pic'); if (p.querySelector('model-viewer')) return; p.innerHTML = viewer(i); }
 function mark(){ [...$('grid').children].forEach((c, n) => c.classList.toggle('sel', n === sel)); $('grid').children[sel]?.scrollIntoView({block:'nearest'}); }
-async function decide(i, d, t){
+async function decide(i, d, t, sb){
   t = t || i.new_type;
-  const r = await fetch('/api/decide', {method:'POST', body: JSON.stringify({uid:i.uid, decision:d, type: t===i.type && !d ? '' : t})});
+  const typeChanged = t !== i.new_type;
+  if (typeChanged) sb = '';
+  else if (sb === undefined) sb = i.sub_mine ? i.sub : '';
+  const r = await fetch('/api/decide', {method:'POST', body: JSON.stringify({uid:i.uid, decision:d, type: t===i.type && !d ? '' : t, sub: sb})});
   if (!r.ok) { toast('Could not save: ' + await r.text()); return; }
-  i.decision = d; i.new_type = t; i.note = '';
+  const res = await r.json();
+  i.decision = d; i.new_type = t; i.note = ''; i.sub = res.sub; i.sub_mine = !!sb;
+  if (typeChanged) { draw(); stats(); return; }
   const c = $('grid').children[pageItems().indexOf(i)];
   if (c) { c.className = 'card' + (d ? ' ' + d : '') + (pageItems().indexOf(i) === sel ? ' sel' : '');
     c.querySelector('.bk').classList.toggle('on', d==='keep'); c.querySelector('.br').classList.toggle('on', d==='reject');
-    c.querySelector('.be').classList.toggle('on', d==='edit'); c.querySelector('select').value = t;
+    c.querySelector('.be').classList.toggle('on', d==='edit'); c.querySelector('.tsel').value = t; c.querySelector('.ssel').value = i.sub;
     const nt = c.querySelector('.note'); if (nt) nt.remove(); }
   stats();
 }
 function stats(){
   const ex = items.filter(x => x.exists), n = f => ex.filter(f).length;
-  $('stats').textContent = `Needs you ${n(x => !x.decision)} · auto-kept ${n(x => isAuto(x) && x.decision==='keep')} · auto-rejected ${n(x => isAuto(x) && x.decision==='reject')} · ` +
+  $('stats').textContent = `Needs you ${n(x => !x.decision)} · auto-kept ${n(x => isAuto(x) && x.decision==='keep')} · auto-rejected ${n(x => isAuto(x) && x.decision==='reject')} · auto-edit ${n(x => isAuto(x) && x.decision==='edit')} · ` +
     `you: kept ${n(x => !isAuto(x) && x.decision==='keep')}, edit ${n(x => x.decision==='edit')}, rejected ${n(x => !isAuto(x) && x.decision==='reject')}`;
 }
 async function keepRest(){
@@ -1263,7 +1956,8 @@ async function keepRest(){
 }
 function go(d){ const pages = Math.ceil(view.length/per()); page = Math.max(0, Math.min(pages-1, page+d)); sel = 0; draw(); window.scrollTo(0,0); }
 $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
-['ftype','fshow','fsort','fsize'].forEach(id => $(id).onchange = () => filter());
+['fshow','fsort','fsize','fkind','fsub'].forEach(id => $(id).onchange = () => filter());
+$('ftype').onchange = () => { subOptions(); filter(); };
 $('fsearch').oninput = () => filter();
 $('keepRest').onclick = keepRest;
 $('refresh').onclick = load;
@@ -1285,7 +1979,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'e' && i) { decide(i, 'edit'); next(); }
   else if (k === 'a' && i && i.ai) { decide(i, 'keep', i.ai.cloth >= 0.5 ? i.ai.type : i.new_type); next(); }
   else if (k === 'u' && i) decide(i, '');
-  else if (k === 't' && i) $('grid').children[sel]?.querySelector('select').focus();
+  else if (k === 't' && i) $('grid').children[sel]?.querySelector('.tsel').focus();
+  else if (k === 's' && i) $('grid').children[sel]?.querySelector('.ssel').focus();
   else if (k === 'v' && i) show3d($('grid').children[sel], i);
   else if (k === 'n') go(1); else if (k === 'p') go(-1);
 });
@@ -1325,7 +2020,9 @@ async function poll(){
   } catch (e) {}
   setTimeout(poll, 3000);
 }
-load().then(() => { poll(); startShots(); });
+// Pictures are only made on the PC that has the models (a laptop would have to download every model).
+const onThisPC = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+load().then(() => { poll(); if (onThisPC) startShots(); });
 </script></body></html>
 """
 
@@ -1413,14 +2110,46 @@ startShots();
 
 
 def make_handler(ds: Dataset, opt: argparse.Namespace):
-    page = PAGE.replace("__TYPES__", json.dumps(TYPES)).encode("utf-8")
+    page = (PAGE.replace("__TYPES__", json.dumps(TYPES))
+            .replace("__SUBS__", json.dumps({t: sub_names(t) for t in TYPES}))).encode("utf-8")
     shots_page = SHOTS_PAGE.encode("utf-8")
     root = ds.root.resolve()
     thumbs = ds.thumbs.resolve()
 
+    key = opt.lan_key
+
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):  # keep the window quiet
             pass
+
+        def allowed(self) -> bool:
+            """This PC always; other computers (your laptop) only with the access key."""
+            # A tunnel (cloudflared) also connects from this PC, but it adds these headers.
+            via_tunnel = any(self.headers.get(h) for h in ("Cf-Connecting-Ip", "X-Forwarded-For", "Cf-Ray"))
+            if self.client_address[0] in ("127.0.0.1", "::1") and not via_tunnel:
+                return True
+            if not key:
+                return False
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == "tskey" and v == key:
+                    return True
+            return False
+
+        def gate(self) -> bool:
+            """True if the request may go on. Handles the key link (/?key=...) by setting a cookie."""
+            u = urlparse(self.path)
+            if key and u.path == "/" and parse_qs(u.query).get("key", [""])[0] == key:
+                self.send_response(302)
+                self.send_header("Set-Cookie", f"tskey={key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000")
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return False
+            if self.allowed():
+                return True
+            self.send(403, "Open the review page with the link (with ?key=...) shown in the review window on your desktop.".encode())
+            return False
 
         def send(self, code, body: bytes, ctype="text/plain; charset=utf-8"):
             self.send_response(code)
@@ -1443,6 +2172,8 @@ def make_handler(ds: Dataset, opt: argparse.Namespace):
                 pass
 
         def do_GET(self):
+            if not self.gate():
+                return
             path = urlparse(self.path).path
             if path == "/":
                 return self.send(200, page, "text/html; charset=utf-8")
@@ -1454,6 +2185,13 @@ def make_handler(ds: Dataset, opt: argparse.Namespace):
                 return self.send(200, json.dumps(ds.status()).encode(), "application/json")
             if path == "/api/thumbs_todo":
                 return self.send(200, json.dumps(ds.thumbs_todo()).encode(), "application/json")
+            if path == "/report":
+                return self.send(200, ds.report().encode("utf-8"), "text/html; charset=utf-8")
+            if path.startswith("/cleanpic/"):
+                f = (ds.state / "cleaned_edit" / unquote(path[len("/cleanpic/"):])).resolve()
+                if f.parent != (ds.state / "cleaned_edit").resolve() or f.suffix.lower() != ".jpg" or not f.is_file():
+                    return self.send(404, b"not found")
+                return self.send_file(f, "image/jpeg")
             if path.startswith("/thumbs/"):
                 f = (thumbs / unquote(path[len("/thumbs/"):])).resolve()
                 if f.parent != thumbs or f.suffix.lower() != ".jpg" or not f.is_file():
@@ -1468,6 +2206,8 @@ def make_handler(ds: Dataset, opt: argparse.Namespace):
             self.send(404, b"not found")
 
         def do_POST(self):
+            if not self.allowed():
+                return self.send(403, b"no access")
             u = urlparse(self.path)
             n = int(self.headers.get("Content-Length") or 0)
             if n > 8_000_000:
@@ -1477,8 +2217,8 @@ def make_handler(ds: Dataset, opt: argparse.Namespace):
             try:
                 if u.path == "/api/decide":
                     d = json.loads(body or b"{}")
-                    ds.decide(d.get("uid", ""), d.get("decision", ""), d.get("type", ""))
-                    return self.send(200, b"ok")
+                    sub = ds.decide(d.get("uid", ""), d.get("decision", ""), d.get("type", ""), sub=d.get("sub", ""))
+                    return self.send(200, json.dumps({"sub": sub}).encode(), "application/json")
                 if u.path == "/api/thumb":
                     ds.save_thumb(uid, body)
                     return self.send(200, b"ok")
@@ -1487,6 +2227,10 @@ def make_handler(ds: Dataset, opt: argparse.Namespace):
                     return self.send(200, b"ok")
                 if u.path == "/api/autosort":
                     return self.send(200, ds.auto_sort(opt).encode())
+                if u.path == "/api/keep_one":
+                    return self.send(200, ds.keep_one(uid).encode())
+                if u.path == "/api/use_cleaned":
+                    return self.send(200, ds.use_cleaned(uid).encode())
                 if u.path == "/api/apply":
                     return self.send(200, ds.apply().encode())
             except Exception as exc:  # noqa: BLE001
@@ -1502,6 +2246,11 @@ def main() -> int:
     p.add_argument("--workers", type=int, default=max(1, min(4, (os.cpu_count() or 4) - 2)),
                    help="Models shape-checked at once")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--lan", action="store_true",
+                   help="Let other computers on your home network (your laptop) open the review page, with an access key")
+    p.add_argument("--remote", action="store_true",
+                   help="Make an access key for a tunnel (cloudflared), so you can review from anywhere")
+    p.add_argument("--no-open", action="store_true", help="Don't open the review page in a browser on this PC")
     p.add_argument("--min-tris", type=int, default=1000,
                    help="Auto-reject models with fewer triangles than this (default 1000)")
     p.add_argument("--skip-checks", action="store_true", help="Open the review page without checking new models")
@@ -1515,6 +2264,12 @@ def main() -> int:
                    help="Auto-reject when the AI is at least this sure it's not clothing (default 0.80)")
     p.add_argument("--sure-keep", type=float, default=0.80,
                    help="Keep chance needed for an auto-keep, once it has learned from you (default 0.80)")
+    p.add_argument("--photoscan", type=float, default=0.95,
+                   help="Auto-reject as a photoscan when the AI is this sure (default 0.95; 0.5 if the name/tags say scan)")
+    p.add_argument("--on-body", type=float, default=0.90,
+                   help="Auto-Edit when the AI is this sure there's a mannequin/character with it (default 0.90)")
+    p.add_argument("--no-auto-edit", dest="auto_edit", action="store_false",
+                   help="Don't auto-sort models with a mannequin/character into Edit")
     p.add_argument("--sure-reject", type=float, default=0.08,
                    help="Auto-reject when the keep chance is this low or lower (default 0.08)")
     args = p.parse_args()
@@ -1527,6 +2282,9 @@ def main() -> int:
         ds.run_checks(args.workers)
     print(ds.auto_sort(args))
     print(ds.learn_info)
+    ds.scan_blank()
+    ds.scan_ai_made()
+    print(ds.auto_sort(args))
     ds.ai_worker = AIChecker(ds, args)
     todo = ds.ai_todo()
     for uid in todo:
@@ -1536,10 +2294,32 @@ def main() -> int:
         print(f"{left} models need pictures: the review page makes them (keep it open in front).")
     if todo and ds.ai_worker.enabled:
         print(f"AI check: {len(todo)} models waiting.")
-    srv = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(ds, args))
+    args.lan_key = ""
+    if args.lan or args.remote:
+        kf = ds.state / "lan_key.txt"
+        if not kf.is_file():
+            kf.write_text(base64.urlsafe_b64encode(os.urandom(12)).decode(), encoding="utf-8")
+        args.lan_key = kf.read_text(encoding="utf-8").strip()
+    srv = ThreadingHTTPServer(("0.0.0.0" if args.lan else "127.0.0.1", args.port), make_handler(ds, args))
     url = f"http://127.0.0.1:{args.port}/"
     print(f"\nReview page: {url}  (leave this window open while you review; close it when done)")
-    webbrowser.open(url)
+    if args.lan:
+        import socket
+        ip = "this-pc-ip"
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+                sk.connect(("10.255.255.255", 1))  # sends nothing; just finds this PC's home-network address
+                ip = sk.getsockname()[0]
+        except OSError:
+            pass
+        lan_url = f"http://{ip}:{args.port}/?key={args.lan_key}"
+        (ds.state / "lan_link.txt").write_text(lan_url + "\n", encoding="utf-8")
+        print(f"From your laptop (same Wi-Fi/home network): {lan_url}")
+        print("  (also saved in _state\\lan_link.txt. Keep the key private. Pictures are only made on this PC.)")
+    if args.remote:
+        print(f"Access key for the tunnel link: add ?key={args.lan_key} to the tunnel address (saved in _state\\lan_key.txt).")
+    if not args.no_open:
+        webbrowser.open(url)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

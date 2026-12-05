@@ -1,0 +1,9 @@
+Shape checks: all 8589 models already checked.
+Auto-kept 317, auto-rejected 2296, auto-edit 313, needs you 3513. (1039 models have no AI check yet.)
+Keep chance learned from your 529 Keep and 1228 Reject: right 86% of the time on models it didn't learn from.
+Auto-kept 317, auto-rejected 2296, auto-edit 313, needs you 3513. (1039 models have no AI check yet.)
+148 models need pictures: the review page makes them (keep it open in front).
+
+Review page: http://127.0.0.1:8765/  (leave this window open while you review; close it when done)
+Access key for the tunnel link: add ?key=TM2SK-1nNP4Jo063 to the tunnel address (saved in _state\lan_key.txt).
+AI check: loading openai/clip-vit-large-patch14 on CUDA...
